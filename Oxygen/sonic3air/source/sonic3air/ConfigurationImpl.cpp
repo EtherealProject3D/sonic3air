@@ -65,6 +65,7 @@ void ConfigurationImpl::preLoadInitialization()
 bool ConfigurationImpl::loadConfigurationInternal(JsonSerializer& serializer)
 {
 	serializeSharedSettingsConfig(serializer);
+	serializer.serialize("ReturnToLauncher", mReturnToLauncher);
 
 	// Add special preprocessor define
 	//  -> Used to query whether it's the game build (i.e. not the Oxygen App), and to get its build number

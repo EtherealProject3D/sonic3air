@@ -32,6 +32,8 @@ public:
 
 public:
 	ConfigurationImpl();
+	// Ethereal launcher mode (2026-11-27); standalone behavior stays unchanged.
+	bool mReturnToLauncher = false;
 
 protected:
 	void preLoadInitialization() override;

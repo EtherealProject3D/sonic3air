@@ -8,6 +8,7 @@
 
 #include "sonic3air/pch.h"
 #include "sonic3air/menu/GameApp.h"
+#include "sonic3air/ConfigurationImpl.h"
 #include "sonic3air/menu/GameMenuManager.h"
 #include "sonic3air/menu/MenuBackground.h"
 #include "sonic3air/menu/PauseMenu.h"
@@ -293,6 +294,11 @@ void GameApp::restartTimeAttack()
 
 void GameApp::returnToMenu()
 {
+	if (ConfigurationImpl::instance().mReturnToLauncher)
+	{
+		FTX::System->quit();
+		return;
+	}
 	openMainMenu();
 }
 
