@@ -12,6 +12,7 @@
 #include "oxygen/drawing/opengl/OpenGLDrawer.h"
 #include "oxygen/engine/EngineMain.h"
 #include "oxygen/helper/Logging.h"
+#include "oxygen/helper/FileHelper.h"
 #include "oxygen/rendering/Geometry.h"
 #include "oxygen/rendering/RenderResources.h"
 #include "oxygen/rendering/opengl/OpenGLRenderer.h"
@@ -92,6 +93,9 @@ void VideoOut::destroyRenderer()
 
 void VideoOut::setActiveRenderer(bool useOpenGLRenderer, bool reset)
 {
+	// Software rendering remains scale 1. No logical-size or simulation change.
+	mRenderScale = useOpenGLRenderer ? Configuration::instance().mHdRenderScale : 1;
+	mGameScreenTexture.setupAsRenderTarget(getRenderSize());
 #ifdef RMX_WITH_OPENGL_SUPPORT
 	if (useOpenGLRenderer)
 	{
@@ -131,7 +135,7 @@ void VideoOut::setScreenSize(uint32 width, uint32 height)
 	mGameResolution.x = width;
 	mGameResolution.y = height;
 
-	mGameScreenTexture.setupAsRenderTarget(mGameResolution);
+	mGameScreenTexture.setupAsRenderTarget(getRenderSize());
 
 	mActiveRenderer->setGameResolution(mGameResolution);
 
@@ -484,6 +488,29 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 	}
 
 	// Sort everything by render queue
+	if (Configuration::instance().mHdProofImage)
+	{
+		if (!mHdProofTextureAttempted)
+		{
+			mHdProofTextureAttempted = true;
+			FileHelper::loadTexture(mHdProofTexture, L"hd-proof/jungle-v2.png");
+		}
+		if (mHdProofTexture.getSize() == Vec2i(1024, 1024))
+		{
+			// Review card only: 1024 source texels span 128 logical units.
+			// This does not replace a ROM chunk or provide authored collision.
+			auto& viewport = mGeometryFactory.createViewportGeometry(Recti(0, 0, mGameResolution.x, mGameResolution.y));
+			viewport.mRenderQueue = 0xfe00;
+			geometries.push_back(&viewport);
+			auto& backing = mGeometryFactory.createRectGeometry(Recti(128, 64, 128, 128), Color::BLACK);
+			backing.mRenderQueue = 0xfe01;
+			geometries.push_back(&backing);
+			auto& image = mGeometryFactory.createTexturedRectGeometry(Recti(128, 64, 128, 128), mHdProofTexture, Color::WHITE, Color::TRANSPARENT);
+			image.mRenderQueue = 0xfe02;
+			geometries.push_back(&image);
+		}
+	}
+
 	std::stable_sort(geometries.begin(), geometries.end(),
 					 [](const Geometry* a, const Geometry* b) { return a->mRenderQueue < b->mRenderQueue; });
 }

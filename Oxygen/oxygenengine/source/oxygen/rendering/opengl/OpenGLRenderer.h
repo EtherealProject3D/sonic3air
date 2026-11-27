@@ -52,6 +52,7 @@ private:
 	Internal& mInternal;
 
 	Vec2i mGameResolution;
+	Vec2i mRenderResolution;
 
 	// Buffers & textures
 	Framebuffer	  mGameScreenBuffer;

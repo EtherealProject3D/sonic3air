@@ -376,6 +376,7 @@ namespace opengldrawer
 		OpenGLSpriteTextureManager mSpriteTextureManager;
 
 		Recti mCurrentViewport;
+		int mRenderScale = 1;
 		Vec4f mPixelToViewSpaceTransform;	// Transformation from pixel-based coordinates view space, in the form: (x, y) = offset; (z, w) = scale
 
 		SamplingMode mCurrentSamplingMode = SamplingMode::POINT;
@@ -449,6 +450,7 @@ void OpenGLDrawer::performRendering(const DrawCollection& drawCollection)
 
 				const Recti& viewport = dc.mViewport;
 				mInternal.mCurrentViewport = viewport;
+				mInternal.mRenderScale = 1;
 				glViewport_Recti(viewport);
 
 				// Flip vertically
@@ -469,7 +471,8 @@ void OpenGLDrawer::performRendering(const DrawCollection& drawCollection)
 
 				const Recti& viewport = dc.mViewport;
 				mInternal.mCurrentViewport = viewport;
-				glViewport_Recti(viewport);
+				mInternal.mRenderScale = dc.mRenderScale;
+				glViewport(viewport.x * dc.mRenderScale, viewport.y * dc.mRenderScale, viewport.width * dc.mRenderScale, viewport.height * dc.mRenderScale);
 
 				mInternal.mPixelToViewSpaceTransform.x = -1.0f;
 				mInternal.mPixelToViewSpaceTransform.y = -1.0f;
@@ -694,7 +697,7 @@ void OpenGLDrawer::performRendering(const DrawCollection& drawCollection)
 				}
 				mInternal.mScissorStack.emplace_back(scissorRect);
 
-				glScissor(scissorRect.x, scissorRect.y, std::max(scissorRect.width, 0), std::max(scissorRect.height, 0));
+				glScissor(scissorRect.x * mInternal.mRenderScale, scissorRect.y * mInternal.mRenderScale, std::max(scissorRect.width, 0) * mInternal.mRenderScale, std::max(scissorRect.height, 0) * mInternal.mRenderScale);
 				mInternal.mInvalidScissorRegion = scissorRect.empty();
 				break;
 			}
@@ -710,7 +713,7 @@ void OpenGLDrawer::performRendering(const DrawCollection& drawCollection)
 				else
 				{
 					const Recti scissorRect = mInternal.mScissorStack.back();
-					glScissor(scissorRect.x, scissorRect.y, std::max(scissorRect.width, 0), std::max(scissorRect.height, 0));
+					glScissor(scissorRect.x * mInternal.mRenderScale, scissorRect.y * mInternal.mRenderScale, std::max(scissorRect.width, 0) * mInternal.mRenderScale, std::max(scissorRect.height, 0) * mInternal.mRenderScale);
 					mInternal.mInvalidScissorRegion = scissorRect.empty();
 				}
 				break;

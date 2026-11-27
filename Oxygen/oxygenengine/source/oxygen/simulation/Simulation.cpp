@@ -352,6 +352,10 @@ void Simulation::update(float timeElapsed)
 
 bool Simulation::generateFrame()
 {
+	// Opt-in proof runs stop on an exact simulation boundary for render-scale comparisons.
+	const int captureFrame = Configuration::instance().mHdProofCaptureFrame;
+	if (captureFrame > 0 && mFrameNumber >= (uint32)captureFrame)
+		return false;
 	ControlsIn& controlsIn = ControlsIn::instance();
 
 	const bool beginningNewFrame = mCodeExec.willBeginNewFrame();

@@ -450,6 +450,10 @@ void Configuration::loadConfigurationProperties(JsonSerializer& serializer)
 
 	// Game
 	serializer.serialize("StartPhase", mStartPhase);
+	serializer.serialize("HdRenderScale", mHdRenderScale);
+	mHdRenderScale = clamp(mHdRenderScale, 1, 8);
+	serializer.serialize("HdProofImage", mHdProofImage);
+	serializer.serialize("HdProofCaptureFrame", mHdProofCaptureFrame);
 
 	// Game recorder
 	if (serializer.beginObject("GameRecording"))

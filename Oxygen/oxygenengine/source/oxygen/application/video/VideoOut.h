@@ -40,6 +40,8 @@ public:
 	inline Recti getScreenRect() const		{ return Recti(0, 0, mGameResolution.x, mGameResolution.y); }
 
 	void setScreenSize(uint32 width, uint32 height);
+	inline int getRenderScale() const { return mRenderScale; }
+	inline Vec2i getRenderSize() const { return Vec2i(mGameResolution.x * mRenderScale, mGameResolution.y * mRenderScale); }
 	inline void setScreenSize(Vec2i size)	{ setScreenSize(size.x, size.y); }
 
 	Vec2i getInterpolatedWorldSpaceOffset() const;
@@ -104,6 +106,9 @@ private:
 	RenderResources& mRenderResources;
 
 	Vec2i mGameResolution;
+	int mRenderScale = 1;
+	DrawerTexture mHdProofTexture;
+	bool mHdProofTextureAttempted = false;
 	FrameState mFrameState = FrameState::OUTSIDE_FRAME;
 	SDL_TicksType mLastFrameTicks = 0;
 

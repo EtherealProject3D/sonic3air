@@ -94,11 +94,12 @@ class SetRenderTargetDrawCommand final : public DrawCommand
 friend class ObjectPoolBase<SetRenderTargetDrawCommand>;
 
 protected:
-	SetRenderTargetDrawCommand(DrawerTexture& texture, const Recti& viewport) : DrawCommand(Type::SET_RENDER_TARGET), mTexture(&texture), mViewport(viewport) {}
+	SetRenderTargetDrawCommand(DrawerTexture& texture, const Recti& viewport, int renderScale = 1) : DrawCommand(Type::SET_RENDER_TARGET), mTexture(&texture), mViewport(viewport), mRenderScale(renderScale) {}
 
 public:
 	DrawerTexture* mTexture = nullptr;
 	Recti mViewport;
+	int mRenderScale = 1;
 };
 
 

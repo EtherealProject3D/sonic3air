@@ -113,9 +113,9 @@ void Drawer::setWindowRenderTarget(const Recti& rect)
 	addDrawCommand(getPool<SetWindowRenderTargetDrawCommand>().createObject(rect));
 }
 
-void Drawer::setRenderTarget(DrawerTexture& texture, const Recti& rect)
+void Drawer::setRenderTarget(DrawerTexture& texture, const Recti& rect, int renderScale)
 {
-	addDrawCommand(getPool<SetRenderTargetDrawCommand>().createObject(texture, rect));
+	addDrawCommand(getPool<SetRenderTargetDrawCommand>().createObject(texture, rect, renderScale));
 }
 
 void Drawer::setBlendMode(BlendMode blendMode)

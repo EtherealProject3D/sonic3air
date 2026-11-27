@@ -208,6 +208,10 @@ public:
 	Vec2i mWindowSize = Vec2i(1200, 672);
 #endif
 	Vec2i mGameScreen = Vec2i(400, 224);
+	// HD proof branch: rendering density only; never exposed as gameplay dimensions.
+	int mHdRenderScale = 1;
+	bool mHdProofImage = false;
+	int mHdProofCaptureFrame = 0;
 	int   mDisplayIndex = 0;
 	RenderMethod mRenderMethod = RenderMethod::UNDEFINED;
 	bool  mAutoDetectRenderMethod = true;

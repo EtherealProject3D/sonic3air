@@ -576,7 +576,7 @@ void GameView::render()
 	VideoOut& videoOut = VideoOut::instance();
 	const Recti gameScreenRect = VideoOut::instance().getScreenRect();
 	mGameViewport.setResolution(gameScreenRect.getSize());
-	mFinalGameTexture.setupAsRenderTarget(gameScreenRect.getSize());
+	mFinalGameTexture.setupAsRenderTarget(videoOut.getRenderSize());
 
 	// Refresh simulation output image
 	if (mStillImage.mMode != StillImageMode::NONE)
@@ -621,7 +621,7 @@ void GameView::render()
 	}
 
 	// Here goes the real rendering
-	drawer.setRenderTarget(mFinalGameTexture, gameScreenRect);
+	drawer.setRenderTarget(mFinalGameTexture, gameScreenRect, videoOut.getRenderScale());
 	drawer.setBlendMode(BlendMode::OPAQUE);
 
 	// Simple mirror mode implementation: Just mirror the whole screen
@@ -738,7 +738,10 @@ void GameView::render()
 	const Recti& gameViewportRect = mGameViewport.getRectOnScreen();
 	drawer.setWindowRenderTarget(FTX::screenRect());
 	drawer.setBlendMode(BlendMode::OPAQUE);
-	drawer.drawUpscaledRect(gameViewportRect, mFinalGameTexture);
+	if (videoOut.getRenderScale() == 1)
+		drawer.drawUpscaledRect(gameViewportRect, mFinalGameTexture);
+	else
+		drawer.drawRect(gameViewportRect, mFinalGameTexture); // HD bypasses pixel-art enlargement filters.
 
 	if (!FTX::Video->getVideoConfig().mAutoClearScreen)
 	{
@@ -760,6 +763,17 @@ void GameView::render()
 	drawer.setBlendMode(BlendMode::ALPHA);
 
 	drawer.performRendering();
+	if (config.mHdProofCaptureFrame > 0 && mSimulation.getFrameNumber() >= (uint32)config.mHdProofCaptureFrame)
+	{
+		Bitmap capture;
+		getScreenshot(capture);
+		const bool saved = capture.save(L"hd-proof/final.png");
+		const uint8* ram = mSimulation.getEmulatorInterface().getRam();
+		std::vector<uint8> ramBytes(ram, ram + 0x10000);
+		const bool savedRam = FTX::FileSystem->saveFile(L"hd-proof/ram.bin", ramBytes);
+		RMX_LOG_INFO("HD proof: frame=" << mSimulation.getFrameNumber() << ", logical=" << gameScreenRect.width << "x" << gameScreenRect.height << ", physical=" << capture.getWidth() << "x" << capture.getHeight() << ", image=" << saved << ", ram=" << savedRam);
+		FTX::System->quit();
+	}
 }
 
 void GameView::setFadedIn()

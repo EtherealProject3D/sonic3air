@@ -56,7 +56,7 @@ public:
 	Recti getSpriteRect(uint64 spriteKey) const;	// Return sprite size and pivot offset (usually negative)
 
 	void setWindowRenderTarget(const Recti& rect);
-	void setRenderTarget(DrawerTexture& texture, const Recti& rect);
+	void setRenderTarget(DrawerTexture& texture, const Recti& rect, int renderScale = 1);
 
 	void setBlendMode(BlendMode blendMode);
 	void setSamplingMode(SamplingMode samplingMode);

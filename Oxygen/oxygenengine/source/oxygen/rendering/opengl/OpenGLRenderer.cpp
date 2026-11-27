@@ -13,6 +13,7 @@
 #include "oxygen/rendering/opengl/OpenGLRenderer.h"
 #include "oxygen/rendering/parts/RenderParts.h"
 #include "oxygen/application/Configuration.h"
+#include "oxygen/application/video/VideoOut.h"
 #include "oxygen/drawing/opengl/OpenGLDrawer.h"
 #include "oxygen/drawing/opengl/OpenGLDrawerResources.h"
 #include "oxygen/drawing/opengl/OpenGLDrawerTexture.h"
@@ -109,10 +110,11 @@ OpenGLRenderer::~OpenGLRenderer()
 void OpenGLRenderer::initialize()
 {
 	mGameResolution = Configuration::instance().mGameScreen;
+	mRenderResolution = VideoOut::instance().getRenderSize();
 
 	mRenderResources.initialize();
 
-	mGameScreenDepth.create(rmx::OpenGLHelper::FORMAT_DEPTH, mGameResolution.x, mGameResolution.y);
+	mGameScreenDepth.create(rmx::OpenGLHelper::FORMAT_DEPTH, mRenderResolution.x, mRenderResolution.y);
 
 	mGameScreenBuffer.create();
 	mGameScreenBuffer.attachTexture(GL_COLOR_ATTACHMENT0, mGameScreenTexture.getImplementation<OpenGLDrawerTexture>()->getTextureHandle(), GL_TEXTURE_2D);
@@ -120,7 +122,7 @@ void OpenGLRenderer::initialize()
 	mGameScreenBuffer.finishCreation();
 	mGameScreenBuffer.unbind();
 
-	mProcessingTexture.setup(mGameResolution, rmx::OpenGLHelper::FORMAT_RGB);
+	mProcessingTexture.setup(mRenderResolution, rmx::OpenGLHelper::FORMAT_RGB);
 
 	mProcessingBuffer.create();
 	mProcessingBuffer.attachTexture(GL_COLOR_ATTACHMENT0, mProcessingTexture.getHandle(), GL_TEXTURE_2D);
@@ -160,15 +162,16 @@ void OpenGLRenderer::reset()
 
 void OpenGLRenderer::setGameResolution(const Vec2i& gameResolution)
 {
-	if (mGameResolution != gameResolution)
+	if (mGameResolution != gameResolution || mRenderResolution != VideoOut::instance().getRenderSize())
 	{
 		mGameResolution = gameResolution;
+		mRenderResolution = VideoOut::instance().getRenderSize();
 
-		mGameScreenBuffer.setSize(mGameResolution.x, mGameResolution.y);
-		mGameScreenDepth.create(rmx::OpenGLHelper::FORMAT_DEPTH, mGameResolution.x, mGameResolution.y);
+		mGameScreenBuffer.setSize(mRenderResolution.x, mRenderResolution.y);
+		mGameScreenDepth.create(rmx::OpenGLHelper::FORMAT_DEPTH, mRenderResolution.x, mRenderResolution.y);
 
-		mProcessingBuffer.setSize(mGameResolution.x, mGameResolution.y);
-		mProcessingTexture.setup(mGameResolution, rmx::OpenGLHelper::FORMAT_RGB);
+		mProcessingBuffer.setSize(mRenderResolution.x, mRenderResolution.y);
+		mProcessingTexture.setup(mRenderResolution, rmx::OpenGLHelper::FORMAT_RGB);
 	}
 }
 
@@ -184,7 +187,7 @@ void OpenGLRenderer::renderGameScreen(const std::vector<Geometry*>& geometries)
 
 	// Start the actual rendering
 	glBindFramebuffer(GL_FRAMEBUFFER, mGameScreenBuffer.getHandle());
-	glViewport(0, 0, mGameResolution.x, mGameResolution.y);
+	glViewport(0, 0, mRenderResolution.x, mRenderResolution.y);
 
 	// Clear the screen
 	{
@@ -281,9 +284,9 @@ void OpenGLRenderer::blurGameScreen()
 	copyGameScreenToProcessingBuffer();
 
 	glBindFramebuffer(GL_FRAMEBUFFER, mGameScreenBuffer.getHandle());
-	glViewport(0, 0, mGameResolution.x, mGameResolution.y);
+	glViewport(0, 0, mRenderResolution.x, mRenderResolution.y);
 
-	const Vec2f texelOffset(1.0f / mGameResolution.x, 1.0f / mGameResolution.y);
+	const Vec2f texelOffset(1.0f / mRenderResolution.x, 1.0f / mRenderResolution.y);
 	const Vec4f kernel(0.8f, 0.08f, 0.02f, 0.005f);		// That's a total of slightly more than one, so the image gets brighter over time
 	mInternal.mPostFxBlurShader.draw(mProcessingTexture.getHandle(), texelOffset, kernel);
 
@@ -302,7 +305,7 @@ void OpenGLRenderer::clearFullscreenBuffer(Framebuffer& buffer)
 	// Now for the actual clearing
 	{
 		glBindFramebuffer(GL_FRAMEBUFFER, buffer.getHandle());
-		glViewport(0, 0, mGameResolution.x, mGameResolution.y);
+		glViewport(0, 0, mRenderResolution.x, mRenderResolution.y);
 		glClear(GL_COLOR_BUFFER_BIT);
 	}
 
@@ -322,12 +325,12 @@ void OpenGLRenderer::clearFullscreenBuffers(Framebuffer& buffer1, Framebuffer& b
 	// Now for the actual clearing
 	{
 		glBindFramebuffer(GL_FRAMEBUFFER, buffer1.getHandle());
-		glViewport(0, 0, mGameResolution.x, mGameResolution.y);
+		glViewport(0, 0, mRenderResolution.x, mRenderResolution.y);
 		glClear(GL_COLOR_BUFFER_BIT);
 	}
 	{
 		glBindFramebuffer(GL_FRAMEBUFFER, buffer2.getHandle());
-		glViewport(0, 0, mGameResolution.x, mGameResolution.y);
+		glViewport(0, 0, mRenderResolution.x, mRenderResolution.y);
 		glClear(GL_COLOR_BUFFER_BIT);
 	}
 
@@ -512,7 +515,7 @@ void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 			glBindFramebuffer(GL_FRAMEBUFFER, mGameScreenBuffer.getHandle());
 			mDrawerResources.setBlendMode(BlendMode::OPAQUE);
 
-			const Vec2f texelOffset(1.0f / mGameResolution.x, 1.0f / mGameResolution.y);
+			const Vec2f texelOffset(1.0f / mRenderResolution.x, 1.0f / mRenderResolution.y);
 			const Vec4f kernel = getBlurKernel(ebg.mBlurValue);
 			mInternal.mPostFxBlurShader.draw(mProcessingTexture.getHandle(), texelOffset, kernel);
 
@@ -524,7 +527,8 @@ void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 		{
 			const ViewportGeometry& vg = static_cast<const ViewportGeometry&>(geometry);
 			glEnable(GL_SCISSOR_TEST);
-			glScissor(vg.mRect.x, vg.mRect.y, vg.mRect.width, vg.mRect.height);
+			const int scale = VideoOut::instance().getRenderScale();
+			glScissor(vg.mRect.x * scale, vg.mRect.y * scale, vg.mRect.width * scale, vg.mRect.height * scale);
 			break;
 		}
 	}
@@ -541,7 +545,7 @@ void OpenGLRenderer::copyGameScreenToProcessingBuffer()
 	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &oldFramebufferHandle);
 
 	glBindFramebuffer(GL_FRAMEBUFFER, mProcessingBuffer.getHandle());
-	glViewport(0, 0, mGameResolution.x, mGameResolution.y);
+	glViewport(0, 0, mRenderResolution.x, mRenderResolution.y);
 
 	mInternal.mSimpleCopyScreenShader.draw(mGameScreenTexture.getImplementation<OpenGLDrawerTexture>()->getTextureHandle());
 
