@@ -1,0 +1,39 @@
+{
+  "baseline": "f90ca4f479da2a5264bfad685ddf1389f2db9ea8",
+  "scene_logical_size": [
+    384,
+    224
+  ],
+  "terrain_origin": [
+    0,
+    96
+  ],
+  "recorded_frames_per_scenario": 600,
+  "capture_simulation_frame": 1000,
+  "x_range": [
+    19,
+    368
+  ],
+  "grounded_primary_frames": 462,
+  "primary_landing_frames": [
+    21,
+    176,
+    329
+  ],
+  "render_scale_trace_equal": true,
+  "trace_sha256": "f4377aa6294a831d71908d646056b72bd7794e5f436112db301427a93877064a",
+  "top_only_grounded_frames": 427,
+  "underside_start_y": 160,
+  "underside_min_y": 60,
+  "underside_final_y": 107,
+  "underside_pass_then_land": true,
+  "exact_visible_source_pixels": 597673,
+  "movement_implementation": "Existing A.I.R. Sonic routines; authored mask sensor adapter",
+  "limits": [
+    "three-cell lab only",
+    "original Sonic sprites",
+    "placeholder background",
+    "physical controller and pause/options checks not completed",
+    "Rust Classic unchanged"
+  ]
+}

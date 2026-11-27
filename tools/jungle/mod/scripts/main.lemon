@@ -1,0 +1,246 @@
+//# script-feature-level(2)
+// EtherealProject3D, 2026-11-27. GPL-3.0-or-later.
+include terrain_data
+
+global u16 Jungle.tick = 0
+global u8 Jungle.path = 0
+global s16 Jungle.previousFoot = 0
+global bool Jungle.ready = false
+global u8 Jungle.testButtons = 0
+
+function bool isSonicIntro()
+{
+    return false
+}
+
+function void GameMode.MainGame()
+{
+@Start:
+    Jungle.ready = false
+    initializeMainGame()
+    zeroMemory(0xffffb000, 0x2000)
+    Jungle.tick = 0
+    Jungle.testButtons = 0
+    Jungle.path = Jungle.test == 3 ? 1 : 0
+    Jungle.spawn()
+    level.water_present = 0
+    level.dualplanecollision = 0
+    global.game_mode = 0x0c
+    global.level_started = 1
+    global.demo_countdown = 0x7fff
+    lives_counter = 3
+    level.restart = 0
+    move_area.left = 0
+    move_area.right = 72
+    move_area.top.target = 0
+    move_area.bottom.current = 0
+    move_area.bottom.target = 0
+    camera.position.x = 0
+    camera.position.y = 0
+    camera.foreground.x = 0
+    camera.foreground.y = 0
+    setWorldSpaceOffset(0, 0)
+    player1.control_override = 0
+    // Restore Sonic's normal palette after base resource initialization.
+    for (u16 i = 0; i < 64; ++i)
+        u16[0xfffffc00 + i*2] = u16[0xfffffc80 + i*2]
+    copyMemory(0x802000, 0x802180, 0x180)
+    Jungle.ready = true
+    while (true)
+    {
+        UpdateGamePause()
+        global.frame_state = 0x08
+        waitForNextFrame()
+        Jungle.input()
+        if (control.pad1.pressed & CONTROL_UP)
+            Jungle.path = 1 - Jungle.path
+        A0 = 0xffffb000
+        char.layer_flags1 = Jungle.path == 0 ? 0x0c : 0x0e
+        char.layer_flags2 = Jungle.path == 0 ? 0x0d : 0x0f
+        Jungle.previousFoot = s16(char.position.y.u16) + char.hitbox_extends.y
+        ++level.framecounter
+        UpdateGameObjects()
+        A0 = 0xffffb000
+        if (char.base_state >= base_state.DIED || s16(char.position.y.u16) > 210)
+            Jungle.spawn()
+        LoadRequiredSpritePatterns()
+        Kosinski.ProcessDecompressionQueue()
+        Kosinski.ProcessModules()
+        RenderSprites()
+        ++Jungle.tick
+        Jungle.record()
+        if (level.restart)
+            jump @Start
+        if (global.game_mode != 0x0c)
+            return
+    }
+}
+
+function void Jungle.spawn()
+{
+    A0 = 0xffffb000
+    zeroMemory(A0, 0x4a)
+    u32[A0] = addressof(Character.BaseUpdate.Sonic)
+    char.position.x = 64 << 16
+    char.position.y = 72 << 16
+    char.flags = char.flag.IN_AIR
+    char.control_flags = 0
+    if (Jungle.test == 3 && Jungle.tick == 0)
+    {
+        // Regression: rise from below a top-only path, then land from above.
+        char.position.y = 160 << 16
+        char.velocity.y = -0x680
+    }
+    Jungle.previousFoot = 72
+}
+
+// Exact authored mask lookup. The two paths are independent.
+function bool Jungle.solid(s16 x, s16 y)
+{
+    if (x < 0 || x >= 384 || y < 96 || y >= 224)
+        return false
+    u16 index = (y - 96)*8 + ((x & 127) >> 4)
+    u16 bits = Jungle.path == 0 ? Jungle.mask1[index] : Jungle.mask2[index]
+    return (bits & (u16(1) << (x & 15))) != 0
+}
+
+function void Jungle.probe(bool vertical)
+{
+    s16 x = D3.s16
+    s16 y = D2.s16
+    if (vertical && (D6.u16 & 0x0800))
+        y ^= 15
+    if (!vertical && (D6.u16 & 0x0400))
+        x ^= 15
+    s16 direction = A3.s16 < 0 ? -1 : 1
+    D1.s16 = 31
+    u8[A4] = 0
+    if (Jungle.path == 1)
+    {
+        // A top-only collider is a swept top boundary, not a thickened solid mask.
+        if (!vertical || direction < 0 || D5.u8 != 0x0e || x < 0 || x >= 384)
+            return
+        u8 top = Jungle.top2[x & 127]
+        if (top == 255)
+            return
+        s16 contact = 96 + top - 1
+        if ((u8[0xffffb02a] & char.flag.IN_AIR) && Jungle.previousFoot > contact + 1)
+            return
+        s16 distance = contact - y
+        if (distance < -16 || distance > 31)
+            return
+        D1.s16 = distance
+        u8[A4] = Jungle.angles[x & 127]
+        return
+    }
+    bool inside = Jungle.solid(x, y)
+    for (s16 distance = 1; distance <= 32; ++distance)
+    {
+        s16 step = direction * distance * (inside ? -1 : 1)
+        s16 sx = x + (vertical ? 0 : step)
+        s16 sy = y + (vertical ? step : 0)
+        if (Jungle.solid(sx, sy) != inside)
+        {
+            D1.s16 = inside ? -distance : distance - 1
+            u8[A4] = Jungle.angles[clamp(sx, 0, 383) & 127]
+            return
+        }
+    }
+}
+
+function void CheckStaticCollisionVertical()
+{
+    if (Jungle.ready)
+        Jungle.probe(true)
+    else
+        base.CheckStaticCollisionVertical()
+}
+function void CheckStaticCollisionVerticalShort()
+{
+    if (Jungle.ready)
+        Jungle.probe(true)
+    else
+        base.CheckStaticCollisionVerticalShort()
+}
+function void CheckStaticCollisionHorizontal()
+{
+    if (Jungle.ready)
+        Jungle.probe(false)
+    else
+        base.CheckStaticCollisionHorizontal()
+}
+
+function void RenderStaticRings()
+{
+    if (!Jungle.ready)
+        base.RenderStaticRings()
+}
+
+function void RenderSprites()
+{
+    base.RenderSprites()
+    if (!Jungle.ready)
+        return
+    for (u8 plane = 0; plane < 4; ++plane)
+        Renderer.enableDefaultPlane(plane, false)
+    Renderer.setLogicalSpriteSpace(Space.SCREEN)
+    Renderer.drawRect(0, 0, 400, 224, 0x8ecacfff, 0x0800, false)
+    Renderer.drawRect(0, 78, 400, 146, 0x5da4aaff, 0x0801, false)
+    Renderer.drawSpriteTinted("jungle.terrain", 0, 96, 0, 0x80, 0x2000, 0.0f, 0xffffffff, 0.125f)
+    Renderer.drawSpriteTinted("jungle.priority", 0, 96, 0, 0xc0, 0xb000, 0.0f, 0xffffffff, 0.125f)
+    Renderer.drawText("oxyfont_regular", 8, 8, "JUNGLE LAB", 0xffffffff, 1, 0, 0xf000, false)
+    Renderer.drawText("oxyfont_tiny", 8, 23, "A.I.R. PHYSICS / HD TERRAIN / ORIGINAL SONIC", 0x163b41ff, 1, 0, 0xf000, false)
+    Renderer.drawText("oxyfont_tiny", 8, 35, Jungle.path == 0 ? "PATH 1: SOLID GROUND" : "PATH 2: TOP-ONLY / GAPS", 0x163b41ff, 1, 0, 0xf000, false)
+    Renderer.drawRect(0, 210, 400, 14, 0x102527e8, 0xf000, false)
+    Renderer.drawText("oxyfont_tiny", 8, 213, "MOVE + JUMP / UP: PATH / START: PAUSE + OPTIONS", 0xffffffff, 1, 0, 0xf001, false)
+}
+
+function void RenderHUD()
+{
+    if (!Jungle.ready)
+        base.RenderHUD()
+}
+
+function void Jungle.input()
+{
+    if (Jungle.test == 0)
+        return
+    u8 buttons = 0
+    if (Jungle.test != 3 && Jungle.tick >= 60 && Jungle.tick < 170)
+        buttons = CONTROL_RIGHT
+    if (Jungle.test != 3 && Jungle.tick >= 200 && Jungle.tick < 360)
+        buttons = CONTROL_LEFT
+    if (Jungle.test != 3 && Jungle.tick >= 390 && Jungle.tick < 550)
+        buttons = CONTROL_RIGHT
+    if (Jungle.test != 3 && Jungle.tick >= 110 && Jungle.tick < 128)
+        buttons |= CONTROL_B
+    if (Jungle.test != 3 && Jungle.tick >= 275 && Jungle.tick < 290)
+        buttons |= CONTROL_B
+    if (Jungle.test == 2 && Jungle.tick == 70)
+        buttons |= CONTROL_UP
+    control.pad1.pressed = buttons & ~Jungle.testButtons
+    control.pad1.state = buttons
+    Jungle.testButtons = buttons
+}
+
+function void Jungle.record()
+{
+    if (Jungle.test == 0 || Jungle.tick > 600)
+        return
+    A0 = 0xffffb000
+    u32 address = 0x8f0000 + (Jungle.tick - 1)*24
+    u16[address] = Jungle.tick
+    u16[address+2] = char.position.x.u16
+    u16[address+4] = char.position.y.u16
+    s16[address+6] = char.velocity.x
+    s16[address+8] = char.velocity.y
+    s16[address+10] = char.groundspeed
+    u8[address+12] = char.flags
+    u8[address+13] = char.rotation
+    u8[address+14] = Jungle.path
+    u8[address+15] = control.pad1.state
+    u16[address+16] = char.hitbox_extends.y
+    u16[address+18] = char.base_state
+    if (Jungle.tick == 600)
+        debugDumpToFile("jungle-trace.bin", 0x8f0000, 600*24)
+}
