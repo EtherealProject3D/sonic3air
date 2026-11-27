@@ -1,0 +1,35 @@
+{
+  "source_baseline": "5121cb9a52aeb96d20812ef77f115ea3d532e7d6",
+  "capture_frame": 720,
+  "logical_size": [
+    400,
+    224
+  ],
+  "final_sizes": [
+    [
+      400,
+      224
+    ],
+    [
+      3200,
+      1792
+    ]
+  ],
+  "source_image_sha256": "6b385c18dac4744590f4e3ccacebf4abbb0fdb19c3b277d58928b022d18d173f",
+  "opaque_source_pixels_compared": 712361,
+  "opaque_source_pixels_exact": true,
+  "different_from_nearest_neighbor_upscale": true,
+  "full_ram_equal": true,
+  "ram_sha256": "75a6c506613119df637bfd9989ba5201e4f10cbd5fafaeba1a80c8c539d0daac",
+  "executable_sha256": "4A05A80BB62B84C8F31ECCC6F3CE479AF5C3DBA7FD8D59C30144E59EAB55444B",
+  "final_capture_sha256": [
+    "5457dbfcbf6831d0ca8be7a1cae678e6f3bf9d369f41d5f5914bf624b82ca520",
+    "b39ce094b24249297c51a8d5d455f3e30056c13fd4ea12ce2792abdc45c01bec"
+  ],
+  "limits": [
+    "single no-input startup sequence",
+    "not a playable jungle scene",
+    "no collision replacement",
+    "no physical controller or remastered audio validation"
+  ]
+}
