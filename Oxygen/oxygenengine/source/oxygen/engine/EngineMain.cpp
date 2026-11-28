@@ -7,7 +7,9 @@
 */
 
 #include "oxygen/pch.h"
+#include "oxygen/rendering/utils/HdPlaneClip.h"
 #include "oxygen/engine/EngineMain.h"
+#include "oxygen/simulation/LemonScriptProgram.h"
 #include "oxygen/engine/EngineSystems.h"
 #include "oxygen/application/Application.h"
 #include "oxygen/application/ArgumentsReader.h"
@@ -64,6 +66,42 @@ EngineMain::EngineMain(EngineDelegateInterface& delegate_, ArgumentsReader& argu
 EngineMain::~EngineMain()
 {
 	delete &mSystems;
+}
+
+// Compile the actual base game and enabled mods without SDL, audio or a game loop.
+bool EngineMain::validateScriptsWithoutWindow()
+{
+	if (!mDelegate.onEnginePreStartup()) return false;
+	initDirectories();
+	oxygen::Logging::startup(Configuration::instance().mAppDataPath + L"script-check.log");
+	if (!initConfigAndSettings() || !initFileSystem()) return false;
+	Configuration::instance().mDevMode.mEnabled = true;
+	rmx::ErrorHandling::mMessageBoxImplementation = nullptr;
+	mSystems.mModManager.startup();
+	LemonScriptProgram program;
+	LemonScriptProgram::LoadOptions options;
+	options.mEnforceFullReload = true;
+	if (program.loadScripts(Configuration::instance().mScriptsDir + L"main.lemon", options) == LemonScriptProgram::LoadScriptsResult::FAILED) return false;
+	int cases = 0;
+	for (int cx : {-400, -1, 0, 100, 399, 400})
+	for (int cy : {-256, -1, 0, 100, 223, 224})
+	for (int plane = 0; plane < 3; ++plane) {
+		std::vector<int> covered(400*224, 0);
+		const Recti cut(cx,cy,384,256);
+		hdplane::visible(Recti(0,0,400,224), cut, plane, [&](const Recti& r) {
+			for (int y=r.y; y<r.y+r.height; ++y) for (int x=r.x; x<r.x+r.width; ++x) {
+				if (x<0 || y<0 || x>=400 || y>=224) return;
+				++covered[x+y*400];
+			}
+		});
+		for (int y=0; y<224; ++y) for (int x=0; x<400; ++x) {
+			const int expected = (plane<2 && x>=cx && x<cx+384 && y>=cy && y<cy+256) ? 0 : 1;
+			if (covered[x+y*400] != expected) return false;
+		}
+		++cases;
+	}
+	RMX_LOG_INFO("Headless validation passed: " << program.getModules().size() << " script modules; " << cases << " actual renderer clipping cases");
+	return true;
 }
 
 void EngineMain::execute()

@@ -447,6 +447,11 @@ namespace
 		RenderParts::instance().getScrollOffsetsManager().setVerticalScrollOffsetBias(bias);
 	}
 
+	void Renderer_excludePlaneRegion(int16 x, int16 y, int16 w, int16 h)
+	{
+		RenderParts::instance().getPlaneManager().mHdExclusion = Recti(x, y, w, h);
+	}
+
 	void Renderer_enableDefaultPlane(uint8 planeIndex, uint8 enabled)
 	{
 		RenderParts::instance().getPlaneManager().setDefaultPlaneEnabled(planeIndex, enabled != 0);
@@ -465,6 +470,7 @@ namespace
 
 	void Renderer_resetSprites()
 	{
+		RenderParts::instance().getPlaneManager().mHdExclusion = Recti(0, 0, 0, 0);
 		RenderParts::instance().getSpriteManager().setResetRenderItems(0x07);	// All of first three bits
 	}
 
@@ -1227,6 +1233,9 @@ void RendererBindings::registerBindings(lemon::Module& module)
 
 		builder.addNativeFunction("Renderer.setVerticalScrollOffsetBias", lemon::wrap(&Renderer_setVerticalScrollOffsetBias), defaultFlags)
 			.setParameters("bias");
+
+		builder.addNativeFunction("Renderer.excludePlaneRegion", lemon::wrap(&Renderer_excludePlaneRegion), defaultFlags)
+			.setParameters("x", "y", "w", "h");
 
 		builder.addNativeFunction("Renderer.enableDefaultPlane", lemon::wrap(&Renderer_enableDefaultPlane), defaultFlags)
 			.setParameters("planeIndex", "enabled");

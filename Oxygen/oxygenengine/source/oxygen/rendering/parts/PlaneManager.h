@@ -45,6 +45,8 @@ public:
 	void refresh();
 
 	void resetCustomPlanes();
+	// Ephemeral display-only exclusion; never touches VDP or gameplay memory.
+	Recti mHdExclusion = Recti(0, 0, 0, 0);
 	bool isPlaneUsed(int index) const;
 
 	inline uint16 getNameTableBaseB() const  { return mNameTableBaseB; }

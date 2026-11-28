@@ -120,6 +120,10 @@ int main(int argc, char** argv)
 			config.mExitAfterScriptLoading = true;
 		}
 
+		for (int i = 1; i < argc; ++i)
+			if (std::string(argv[i]) == "--check-hd-scripts")
+				return myMain.validateScriptsWithoutWindow() ? 0 : 2;
+
 		// Now run the game
 		myMain.execute();
 	}

@@ -32,6 +32,7 @@ public:
 	~EngineMain();
 
 	void execute();
+	bool validateScriptsWithoutWindow();
 
 	void onActiveModsChanged();
 	bool reloadFilePackage(std::wstring_view packageName, bool forceReload);

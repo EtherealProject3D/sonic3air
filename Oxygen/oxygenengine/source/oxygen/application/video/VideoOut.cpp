@@ -7,6 +7,7 @@
 */
 
 #include "oxygen/pch.h"
+#include "oxygen/rendering/utils/HdPlaneClip.h"
 #include "oxygen/application/video/VideoOut.h"
 #include "oxygen/application/Configuration.h"
 #include "oxygen/drawing/opengl/OpenGLDrawer.h"
@@ -279,6 +280,14 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 		static std::vector<PlaneManager::PlaneRect> planeRects;
 		pm.getPlaneRects(planeRects, fullscreenRect);
 
+		// Preserve each original plane's queue, scrolling and priority outside the HD window.
+		auto addPlane = [&](const Recti& rect, int plane, bool priority, uint8 scroll, uint16 queue)
+		{
+			hdplane::visible(rect, pm.mHdExclusion, plane, [&](const Recti& piece) {
+				geometries.push_back(&mGeometryFactory.createPlaneGeometry(piece, plane, priority, scroll, queue));
+			});
+		};
+
 		// Render default planes
 		for (int pass = 0; pass < 2; ++pass)
 		{
@@ -303,7 +312,7 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 						case PlaneManager::PLANE_W:  renderQueue = priorityFlag ? 0x4200 : 0x2200;  scrollOffsets = 0xff;  break;
 					}
 
-					geometries.push_back(&mGeometryFactory.createPlaneGeometry(planeRect.mRect, planeRect.mPlane, priorityFlag, scrollOffsets, renderQueue));
+					addPlane(planeRect.mRect, planeRect.mPlane, priorityFlag, scrollOffsets, renderQueue);
 				}
 			}
 		}
@@ -313,7 +322,7 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 		{
 			for (const auto& customPlane : pm.getCustomPlanes())
 			{
-				geometries.push_back(&mGeometryFactory.createPlaneGeometry(customPlane.mRect, customPlane.mSourcePlane & 0x03, (customPlane.mSourcePlane & 0x10) != 0, customPlane.mScrollOffsets, customPlane.mRenderQueue));
+				addPlane(customPlane.mRect, customPlane.mSourcePlane & 0x03, (customPlane.mSourcePlane & 0x10) != 0, customPlane.mScrollOffsets, customPlane.mRenderQueue);
 			}
 		}
 	}
