@@ -80,6 +80,7 @@ PlaneManager::PlaneManager(PatternManager& patternManager) :
 
 void PlaneManager::reset()
 {
+	mHdExclusion = Recti(0, 0, 0, 0);
 	mNameTableBaseA = 0xc000;
 	mNameTableBaseB = 0xe000;
 	mNameTableBaseW = 0x8000;

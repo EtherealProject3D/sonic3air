@@ -280,10 +280,20 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 		static std::vector<PlaneManager::PlaneRect> planeRects;
 		pm.getPlaneRects(planeRects, fullscreenRect);
 
+		// Use the same camera interpolation as untagged WORLD sprites, avoiding boundary slivers.
+		Recti hdExclusion = pm.mHdExclusion;
+		if (mFrameInterpolation.mCurrentlyInterpolating) {
+			const Vec2i difference = mLastWorldSpaceOffset - mRenderParts->getSpacesManager().getWorldSpaceOffset();
+			if (abs(difference.x) < 0x40 && abs(difference.y) < 0x40) {
+				const Vec2f offset = Vec2f(difference) * (1.0f - mFrameInterpolation.mInterFramePosition);
+				hdExclusion.x -= roundToInt(offset.x);
+				hdExclusion.y -= roundToInt(offset.y);
+			}
+		}
 		// Preserve each original plane's queue, scrolling and priority outside the HD window.
 		auto addPlane = [&](const Recti& rect, int plane, bool priority, uint8 scroll, uint16 queue)
 		{
-			hdplane::visible(rect, pm.mHdExclusion, plane, [&](const Recti& piece) {
+			hdplane::visible(rect, hdExclusion, plane, [&](const Recti& piece) {
 				geometries.push_back(&mGeometryFactory.createPlaneGeometry(piece, plane, priority, scroll, queue));
 			});
 		};
