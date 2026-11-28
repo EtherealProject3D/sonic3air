@@ -106,6 +106,15 @@ void GameApp::mouse(const rmx::MouseEvent& ev)
 
 void GameApp::keyboard(const rmx::KeyboardEvent& ev)
 {
+	if (ConfigurationImpl::instance().mHdLayerInspector && ev.state && (ev.key == SDLK_F6 || ev.key == SDLK_F7 || ev.key == SDLK_F8)) {
+		VideoOut& video = VideoOut::instance();
+		if (ev.key == SDLK_F6) video.cycleHdInspector();
+		if (ev.key == SDLK_F7) video.requestHdCapture();
+		if (ev.key == SDLK_F8) video.resetHdInspector();
+		const std::string title = std::string("S3AIR HD layers: ") + VideoOut::hdInspectorName(video.getHdInspectorMode()) + " | F6 next / F7 capture all / F8 normal";
+		SDL_SetWindowTitle(&EngineMain::instance().getSDLWindow(),title.c_str());
+		return;
+	}
 	GuiBase::keyboard(ev);
 }
 

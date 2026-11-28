@@ -8,6 +8,7 @@
 
 #include "oxygen/pch.h"
 #include "oxygen/rendering/utils/HdPlaneClip.h"
+#include "oxygen/rendering/utils/HdLayerPolicy.h"
 #include "oxygen/engine/EngineMain.h"
 #include "oxygen/simulation/LemonScriptProgram.h"
 #include "oxygen/engine/EngineSystems.h"
@@ -100,6 +101,21 @@ bool EngineMain::validateScriptsWithoutWindow()
 		}
 		++cases;
 	}
+	const int planeMasks[] = {31,31,1,2,4,8,0,0,0,0,0};
+	int policyCases = 0;
+	for (int mode=0; mode<11; ++mode) for (int plane=0; plane<3; ++plane) for (int high=0; high<2; ++high) {
+		const int bit = plane>1 ? 16 : (1 << (plane*2+high));
+		if (hdlayer::plane(mode,plane,high!=0) != ((planeMasks[mode]&bit)!=0)) return false;
+		++policyCases;
+	}
+	if (hdlayer::depth(false,true) || hdlayer::depth(true,false) || !hdlayer::depth(true,true)) return false;
+	for (int mode=0; mode<11; ++mode) {
+		if (hdlayer::sprite(mode,false,0xa000,false) != (mode==0 || mode==1 || mode==6)) return false;
+		if (hdlayer::sprite(mode,false,0xa000,true) != (mode==0 || mode==1 || mode==7)) return false;
+		if (hdlayer::sprite(mode,true,0x4001,true) != (mode==0 || mode==10)) return false;
+		policyCases += 3;
+	}
+	RMX_LOG_INFO("HD layer policy passed: " << policyCases << " cases; scenery depth regression passed");
 	RMX_LOG_INFO("Headless validation passed: " << program.getModules().size() << " script modules; " << cases << " actual renderer clipping cases");
 	return true;
 }

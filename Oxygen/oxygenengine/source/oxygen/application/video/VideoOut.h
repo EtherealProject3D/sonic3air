@@ -63,6 +63,11 @@ public:
 	void dumpDebugDraw(int debugDrawMode);
 
 	void toggleLayerRendering(int index);
+	void cycleHdInspector();
+	void resetHdInspector() { mHdInspectorMode = 0; mRequireGameScreenUpdate = true; }
+	void requestHdCapture() { mHdCaptureRequested = true; mRequireGameScreenUpdate = true; }
+	static const char* hdInspectorName(int mode);
+	int getHdInspectorMode() const { return mHdInspectorMode; }
 	std::string getLayerRenderingDebugString() const;
 
 	inline RenderParts& getRenderParts()		  { return *mRenderParts; }
@@ -77,6 +82,9 @@ private:
 	void collectGeometries(std::vector<Geometry*>& geometries);
 
 	void renderGameScreen();
+	void captureHdLayers();
+	int mHdInspectorMode = 0;
+	bool mHdCaptureRequested = false;
 
 private:
 	enum class FrameState

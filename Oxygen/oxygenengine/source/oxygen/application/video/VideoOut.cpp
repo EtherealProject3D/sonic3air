@@ -8,11 +8,14 @@
 
 #include "oxygen/pch.h"
 #include "oxygen/rendering/utils/HdPlaneClip.h"
+#include "oxygen/rendering/utils/HdLayerPolicy.h"
 #include "oxygen/application/video/VideoOut.h"
 #include "oxygen/application/Configuration.h"
+#include "oxygen/application/Application.h"
 #include "oxygen/drawing/opengl/OpenGLDrawer.h"
 #include "oxygen/engine/EngineMain.h"
 #include "oxygen/helper/Logging.h"
+#include "oxygen/helper/JsonHelper.h"
 #include "oxygen/helper/FileHelper.h"
 #include "oxygen/rendering/Geometry.h"
 #include "oxygen/rendering/RenderResources.h"
@@ -223,6 +226,8 @@ bool VideoOut::updateGameScreen()
 	// Render a new image
 	renderGameScreen();
 
+	if (mHdCaptureRequested) { mHdCaptureRequested = false; captureHdLayers(); }
+
 	// Game screen got updated
 	return true;
 }
@@ -281,7 +286,7 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 		pm.getPlaneRects(planeRects, fullscreenRect);
 
 		// Use the same camera interpolation as untagged WORLD sprites, avoiding boundary slivers.
-		Recti hdExclusion = pm.mHdExclusion;
+		Recti hdExclusion = mHdInspectorMode == 0 ? pm.mHdExclusion : Recti(0,0,0,0);
 		if (mFrameInterpolation.mCurrentlyInterpolating) {
 			const Vec2i difference = mLastWorldSpaceOffset - mRenderParts->getSpacesManager().getWorldSpaceOffset();
 			if (abs(difference.x) < 0x40 && abs(difference.y) < 0x40) {
@@ -293,6 +298,7 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 		// Preserve each original plane's queue, scrolling and priority outside the HD window.
 		auto addPlane = [&](const Recti& rect, int plane, bool priority, uint8 scroll, uint16 queue)
 		{
+			if (!hdlayer::plane(mHdInspectorMode, plane, priority)) return;
 			hdplane::visible(rect, hdExclusion, plane, [&](const Recti& piece) {
 				geometries.push_back(&mGeometryFactory.createPlaneGeometry(piece, plane, priority, scroll, queue));
 			});
@@ -410,6 +416,7 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 					{
 						renderitems::SpriteInfo& sprite = static_cast<renderitems::SpriteInfo&>(*renderItem);
 						bool accept = true;
+						if (!hdlayer::sprite(mHdInspectorMode, sprite.mHdScenery, sprite.mRenderQueue, sprite.mPriorityFlag)) continue;
 						switch (renderItem->getType())
 						{
 							case RenderItem::Type::VDP_SPRITE:
@@ -530,8 +537,79 @@ void VideoOut::collectGeometries(std::vector<Geometry*>& geometries)
 		}
 	}
 
+	if (mHdInspectorMode >= 2)
+		geometries.erase(std::remove_if(geometries.begin(), geometries.end(), [this](Geometry* g) { if (g->getType() == Geometry::Type::PLANE || g->getType() == Geometry::Type::SPRITE) return false; mGeometryFactory.destroy(*g); return true; }), geometries.end());
 	std::stable_sort(geometries.begin(), geometries.end(),
 					 [](const Geometry* a, const Geometry* b) { return a->mRenderQueue < b->mRenderQueue; });
+}
+
+const char* VideoOut::hdInspectorName(int mode)
+{
+	static const char* names[] = {"hd-normal", "original-full", "b-low", "b-high", "a-low", "a-high", "actors-low", "actors-high", "hd-background", "hd-terrain", "hd-priority"};
+	return names[clamp(mode, 0, 10)];
+}
+void VideoOut::cycleHdInspector()
+{
+	mHdInspectorMode = (mHdInspectorMode + 1) % 11;
+	mRequireGameScreenUpdate = true;
+}
+void VideoOut::captureHdLayers()
+{
+	const std::wstring folder = Configuration::instance().mAppDataPath + L"layer-inspection/" + std::to_wstring(SDL_GetTicks()) + L"/";
+	FTX::FileSystem->createDirectory(folder);
+	const uint8* ram = EmulatorInterface::instance().getRam();
+	const std::vector<uint8> before(ram,ram+0x10000);
+	bool saved = FTX::FileSystem->saveFile(folder + L"ram-before.bin",before);
+	Json::Value state;
+	state["schema_version"] = 1;
+	state["simulation_frame"] = Application::instance().getSimulation().getFrameNumber();
+	state["world_camera_x"] = mRenderParts->getSpacesManager().getWorldSpaceOffset().x;
+	state["world_camera_y"] = mRenderParts->getSpacesManager().getWorldSpaceOffset().y;
+	state["logical_width"] = mGameResolution.x;
+	state["logical_height"] = mGameResolution.y;
+	state["render_scale"] = mRenderScale;
+	const auto& scroll = mRenderParts->getScrollOffsetsManager();
+	state["vertical_column_scrolling"] = scroll.getVerticalScrolling();
+	state["horizontal_scroll_mask"] = scroll.getHorizontalScrollMask();
+	for (int set=0; set<4; ++set) {
+		Json::Value offsets;
+		offsets["no_repeat"] = scroll.getHorizontalScrollNoRepeat(set);
+		for (int i=0; i<256; ++i) offsets["horizontal"].append(scroll.getScrollOffsetsH(set)[i]);
+		for (int i=0; i<32; ++i) offsets["vertical"].append(scroll.getScrollOffsetsV(set)[i]);
+		state["scroll_sets"].append(offsets);
+	}
+	for (const auto& plane : mRenderParts->getPlaneManager().getCustomPlanes()) {
+		Json::Value custom;
+		custom["source"] = plane.mSourcePlane;
+		custom["scroll_set"] = plane.mScrollOffsets;
+		custom["queue"] = plane.mRenderQueue;
+		custom["x"] = plane.mRect.x; custom["y"] = plane.mRect.y;
+		custom["width"] = plane.mRect.width; custom["height"] = plane.mRect.height;
+		state["custom_planes"].append(custom);
+	}
+	const int savedMode = mHdInspectorMode;
+	const bool savedInterpolation = mFrameInterpolation.mCurrentlyInterpolating;
+	mFrameInterpolation.mCurrentlyInterpolating = false;
+	for (int mode=0; mode<11; ++mode) {
+		mHdInspectorMode = mode;
+		renderGameScreen();
+		Bitmap image; getScreenshot(image);
+		const std::string name = hdInspectorName(mode);
+		saved = image.save(folder + String(name).toStdWString() + L".png") && saved;
+		Json::Value entry;
+		entry["name"] = name;
+		entry["geometries"] = (int)mGeometries.size();
+		state["views"].append(entry);
+	}
+	const std::vector<uint8> after(ram,ram+0x10000);
+	saved = FTX::FileSystem->saveFile(folder + L"ram-after.bin",after) && saved;
+	state["gameplay_ram_unchanged"] = before == after;
+	state["all_images_saved"] = saved;
+	JsonHelper::saveFile(folder+L"state.json",state);
+	mHdInspectorMode = savedMode;
+	mFrameInterpolation.mCurrentlyInterpolating = savedInterpolation;
+	renderGameScreen();
+	RMX_LOG_INFO("HD layer inspection saved: " << WString(folder).toStdString() << "; RAM unchanged=" << (before == after));
 }
 
 void VideoOut::renderGameScreen()

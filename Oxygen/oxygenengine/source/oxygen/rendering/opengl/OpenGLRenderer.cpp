@@ -7,6 +7,7 @@
 */
 
 #include "oxygen/pch.h"
+#include "oxygen/rendering/utils/HdLayerPolicy.h"
 
 #ifdef RMX_WITH_OPENGL_SUPPORT
 
@@ -443,8 +444,12 @@ void OpenGLRenderer::renderGeometry(const Geometry& geometry)
 					mDrawerResources.setBlendMode(spriteInfo.mBlendMode);
 					const bool useAlphaTest = (spriteInfo.mBlendMode != BlendMode::OPAQUE);
 
+					// HD priority scenery must populate the same depth mask as priority planes.
+					// Actors in normal AIR gameplay are queued later (around 0xa000).
+					glDepthMask(hdlayer::depth(spriteInfo.mHdScenery, spriteInfo.mPriorityFlag) ? GL_TRUE : GL_FALSE);
 					RenderComponentSpriteShader& shader = mInternal.mRenderComponentSpriteShader[useAlphaTest ? 1 : 0];
 					shader.draw(spriteInfo, mGameResolution, mRenderResources);
+					glDepthMask(GL_FALSE);
 					break;
 				}
 

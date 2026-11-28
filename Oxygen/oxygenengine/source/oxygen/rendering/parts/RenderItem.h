@@ -69,6 +69,7 @@ namespace renderitems
 	{
 	public:
 		bool  mPriorityFlag = false;
+		bool mHdScenery = false; // Ephemeral render-only marker (draw flags 0x04).
 		Color mTintColor = Color::WHITE;
 		Color mAddedColor = Color::TRANSPARENT;
 		BlendMode mBlendMode = BlendMode::ALPHA;

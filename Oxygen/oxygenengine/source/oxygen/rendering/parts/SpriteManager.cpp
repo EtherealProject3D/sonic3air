@@ -173,6 +173,7 @@ void SpriteManager::drawCustomSpriteWithTransform(uint64 key, const Vec2i& posit
 	sprite.mTintColor = tintColor;
 
 	sprite.mPriorityFlag = (flags & 0x40) != 0;
+	sprite.mHdScenery = (flags & 0x04) != 0;
 	sprite.mBlendMode = (flags & 0x10) ? BlendMode::OPAQUE : BlendMode::ALPHA;
 	sprite.mCoordinatesSpace = ((flags & 0x20) != 0) ? Space::WORLD : Space::SCREEN;
 	sprite.mUseGlobalComponentTint = ((flags & 0x80) == 0) && sprite.mCacheItem->mUsesComponentSprite;
