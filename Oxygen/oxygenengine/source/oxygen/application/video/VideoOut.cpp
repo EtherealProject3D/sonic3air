@@ -588,8 +588,8 @@ void VideoOut::captureHdLayers()
 		state["custom_planes"].append(custom);
 	}
 	const int savedMode = mHdInspectorMode;
-	const bool savedInterpolation = mFrameInterpolation.mCurrentlyInterpolating;
-	mFrameInterpolation.mCurrentlyInterpolating = false;
+	state["interpolation_active"] = mFrameInterpolation.mCurrentlyInterpolating;
+	state["interpolation_fraction"] = mFrameInterpolation.mInterFramePosition;
 	for (int mode=0; mode<11; ++mode) {
 		mHdInspectorMode = mode;
 		renderGameScreen();
@@ -607,7 +607,6 @@ void VideoOut::captureHdLayers()
 	state["all_images_saved"] = saved;
 	JsonHelper::saveFile(folder+L"state.json",state);
 	mHdInspectorMode = savedMode;
-	mFrameInterpolation.mCurrentlyInterpolating = savedInterpolation;
 	renderGameScreen();
 	RMX_LOG_INFO("HD layer inspection saved: " << WString(folder).toStdString() << "; RAM unchanged=" << (before == after));
 }
